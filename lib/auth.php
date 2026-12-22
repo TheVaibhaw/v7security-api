@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/client_ip.php';
 if (defined('V7_AUTH_LOADED')) return;
 define('V7_AUTH_LOADED', 1);
 
@@ -12,8 +13,8 @@ function v7_issue_token(PDO $db, array $C, int $userId): string
 {
     $token = v7_new_token();
     $days = (int) ($C['token_ttl_days'] ?? 30);
-    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
-    $ua = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+    $ip = v7_client_ip();
+    $ua = v7_client_ua();
     $db->prepare('INSERT INTO tokens (token, user_id, ip, user_agent, expires_at) VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY))')
         ->execute([$token, $userId, $ip, $ua, $days]);
     return $token;

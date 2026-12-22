@@ -2,11 +2,12 @@
 // Records one row per login attempt (any outcome) — DB + file, always both.
 if (defined('V7_ACTIVITY_LOADED')) return;
 define('V7_ACTIVITY_LOADED', 1);
+require_once __DIR__ . '/client_ip.php';
 
 function v7_log_activity(PDO $db, array $C, ?int $userId, string $email, string $status): void
 {
-    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
-    $ua = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+    $ip = v7_client_ip();
+    $ua = v7_client_ua();
 
     $db->prepare('INSERT INTO login_activity (user_id, email, ip, user_agent, status) VALUES (?, ?, ?, ?, ?)')
         ->execute([$userId, $email, $ip, $ua, $status]);

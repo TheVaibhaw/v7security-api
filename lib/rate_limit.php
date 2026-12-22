@@ -4,13 +4,14 @@
 // hosting: one small counter file per IP per time window.
 if (defined('V7_RATE_LIMIT_LOADED')) return;
 define('V7_RATE_LIMIT_LOADED', 1);
+require_once __DIR__ . '/client_ip.php';
 
 function v7_rate_exceeded(array $C, string $bucket, int $max = 10, int $window = 60): bool
 {
     $dir = rtrim($C['log_dir'] ?? sys_get_temp_dir(), '/') . '/rate';
     if (!@is_dir($dir)) { @mkdir($dir, 0770, true); }
 
-    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    $ip = (v7_client_ip() ?: 'unknown');
     $slot = (int) floor(time() / $window);
     $file = $dir . '/' . md5($bucket . '_' . $ip) . '_' . $slot;
 

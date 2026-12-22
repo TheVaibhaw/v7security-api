@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../lib/client_ip.php';
 // POST -> save a log entry (api key only — machine-to-machine, e.g. Guardian)
 // GET  -> list/filter logs (api key + logged-in user — for viewing in a dashboard)
 $C = require __DIR__ . '/../lib/bootstrap.php';
@@ -10,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $type = substr((string) ($body['type'] ?? ''), 0, 64);
     $message = (string) ($body['message'] ?? '');
     $meta = isset($body['meta']) ? json_encode($body['meta'], JSON_UNESCAPED_SLASHES) : null;
-    $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+    $ip = v7_client_ip();
 
     $stmt = $db->prepare('INSERT INTO logs (site, type, message, meta, ip) VALUES (?, ?, ?, ?, ?)');
     $stmt->execute([$site, $type, $message, $meta, $ip]);
