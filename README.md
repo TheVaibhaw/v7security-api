@@ -95,8 +95,8 @@ also need `Authorization: Bearer <token>` (or a `token` field/query param).
 | `/api/activity.php` | GET | api key + token | `?status=&from=&to=` (`&email=` too, admins only) → login-attempt history; regular users see only their own rows, admins see everyone's |
 | `/api/status.php` | GET | api key | → DB reachability, user/session counts, 24h login/failure counts, log-dir writability |
 
-First account you register is a normal `user`. Promote it to `admin` once,
-directly in the database:
+The first account you register is a normal `user`. Make it an admin with
+`php bin/setup.php admin --email=you@example.com`, or directly in the database:
 ```sql
 UPDATE users SET role_id = 1 WHERE email = 'you@example.com';
 ```
@@ -120,12 +120,11 @@ success — is written to `login_activity` (DB) and `logs/login_activity.jsonl`
 
 ## 3. Calling it from Guardian
 
-Guardian's own `dashboard/login.php` still uses its own local
-`admin_email`/`admin_password_hash` check — this API is separate and
-additive, nothing in Guardian depends on it yet, deliberately. It's built to
-be dropped in later without any rework: CORS is already open, all state
-lives behind the `X-Api-Key` header (not IP or session affinity), so it
-works identically whether Guardian and this API share a server or not. When
-that connection is wanted, add a small `lib/v7_client.php` to Guardian that
-POSTs to `login.php`/`logs.php` here with `curl`, the same fire-and-forget
-pattern already used for `lib/mailer.php` and `lib/mysql_log.php`.
+Guardian's dashboard signs people in through this API. In Guardian's `config.php`:
+
+```php
+'v7' => ['base_url' => 'https://auth.example.com', 'api_key' => 'the api_key from config.php here'],
+```
+
+Both can run on the same server or on different ones. Installing both together is
+described step by step in Guardian's README, under "Install".
