@@ -45,6 +45,33 @@ event — so nothing is lost even if the DB is briefly unreachable. Make sure
 that directory is writable and **not** publicly served (it isn't, by
 default, since it's outside any URL any endpoint returns).
 
+**nginx does not read `.htaccess`.** Without these lines above the PHP
+location, `logs/login_activity.jsonl` (emails and IPs) can be downloaded by
+anybody:
+
+```nginx
+location ~ /(\.git|logs|lib|bin|db)(/|$)          { return 404; }
+location ~ /(\.htaccess|README\.md|config(\.example)?\.php)$ { return 404; }
+```
+
+On any server you can also keep the logs outside the web folder with
+`log_dir` in `config.php`.
+
+### Setup script
+
+The same steps from the command line. It never overwrites `config.php` and
+never drops or changes existing tables or data:
+
+```bash
+php bin/setup.php init --db-name=NAME --db-user=USER [--db-host=127.0.0.1] [--log-dir=/path]
+php bin/setup.php install                          # creates the missing tables
+php bin/setup.php admin --email=you@example.com    # makes this account an admin
+php bin/setup.php check --url=https://auth.example.com
+```
+
+Passwords are asked for, or read from `V7_DB_PASS` and `V7_ADMIN_PASS`.
+`check --url` also tests from outside that private files cannot be downloaded.
+
 ## 2. Endpoints
 
 Every request needs header `X-Api-Key: <api_key>`. Authenticated endpoints

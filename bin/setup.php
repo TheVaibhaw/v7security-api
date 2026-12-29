@@ -24,10 +24,11 @@ $secret = function (string $label, string $env): string {
 
 if ($cmd === 'init') {
     if (is_file($configFile)) { $out('config.php already exists and was not changed.'); exit(1); }
-    if (empty($opt['db-name']) || empty($opt['db-user'])) { $out('Usage: php bin/setup.php init --db-name=NAME --db-user=USER [--db-host=127.0.0.1] [--db-port=3306]'); exit(1); }
+    if (empty($opt['db-name']) || empty($opt['db-user'])) { $out('Usage: php bin/setup.php init --db-name=NAME --db-user=USER [--db-host=127.0.0.1] [--db-port=3306] [--log-dir=/path]'); exit(1); }
     $C = require $base . '/config.example.php';
     $C['api_key'] = bin2hex(random_bytes(32));
     $C['db'] = ['host' => $opt['db-host'] ?? '127.0.0.1', 'port' => (int) ($opt['db-port'] ?? 3306), 'user' => $opt['db-user'], 'pass' => $secret('Database password', 'V7_DB_PASS'), 'database' => $opt['db-name']];
+    if (!empty($opt['log-dir'])) $C['log_dir'] = rtrim($opt['log-dir'], '/');
     $old = umask(0027);
     $ok = file_put_contents($configFile, "<?php\n\nreturn " . var_export($C, true) . ";\n", LOCK_EX);
     umask($old);
@@ -40,7 +41,8 @@ if (!in_array($cmd, ['install', 'admin', 'check'], true)) {
   init      write config.php with a new key (never overwrites one)
   install   create the tables that are missing; existing ones and their data stay
   admin     --email=you@example.com   make this account an admin, creating it if needed
-  check     test the database, the tables and the log folder");
+  check     test the database, the tables and the log folder; with --url=https://auth.example.com
+            also that private files cannot be downloaded");
     exit($cmd === 'help' ? 0 : 1);
 }
 if (!is_file($configFile)) { $out('There is no config.php yet. Start with: php bin/setup.php init'); exit(1); }
@@ -88,5 +90,21 @@ foreach ([['database answers', true], ['all tables exist' . ($left ? ' (missing:
     ["log folder $dir is writable", is_dir($dir) && is_writable($dir)], ['api_key is set', strlen((string) ($C['api_key'] ?? '')) >= 32 && strpos((string) $C['api_key'], 'REPLACE') === false]] as [$what, $good]) {
     $out(($good ? '  ok    ' : '  CHECK ') . $what);
     $ok = $ok && $good;
+}
+if (!empty($opt['url'])) {
+    $probe = 'probe-' . bin2hex(random_bytes(6)) . '.jsonl';
+    $targets = ['db/schema.sql' => 'CREATE TABLE', '.htaccess' => 'Require', 'README.md' => 'v7security-api'];
+    if (strpos($dir, $base . '/') === 0 && @file_put_contents("$dir/$probe", 'v7-probe')) $targets[substr($dir, strlen($base) + 1) . '/' . $probe] = 'v7-probe';
+    $http = stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]]);
+    $get = fn(string $path) => @file_get_contents(rtrim($opt['url'], '/') . '/' . $path, false, $http);
+    $answer = json_decode((string) $get('api/status.php'), true);
+    $lines = [['the address answers as this API', is_array($answer) && isset($answer['error'])]];
+    foreach ($targets as $path => $text) $lines[] = [dirname($path) . '/' . (strpos($path, 'probe-') ? '*' : basename($path)) . ' cannot be downloaded', strpos((string) $get($path), $text) === false];
+    @unlink("$dir/$probe");
+    foreach ($lines as [$what, $good]) {
+        $out(($good ? '  ok    ' : '  CHECK ') . $what);
+        $ok = $ok && $good;
+    }
+    if (!$ok) $out('  nginx does not read .htaccess: see "Deploy" in README.md for the lines it needs.');
 }
 exit($ok ? 0 : 1);
